@@ -5,6 +5,7 @@ import os
 import sqlite3
 from datetime import datetime
 from pathlib import Path
+from threading import Lock, Thread
 from urllib.parse import quote_plus
 
 import numpy as np
@@ -62,6 +63,9 @@ app = Flask(__name__)
 app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "local-demo-change-me")
 app.config["MAX_CONTENT_LENGTH"] = MAX_UPLOAD_BYTES
 _model = None
+_model_lock = Lock()
+_model_warmup_lock = Lock()
+_model_warmup_started = False
 
 
 @app.get("/manifest.webmanifest")
@@ -86,13 +90,32 @@ def init_db() -> None:
 def get_model():
     global _model
     if _model is None:
-        if not MODEL_PATH.exists():
-            raise FileNotFoundError(f"Model file not found: {MODEL_PATH}")
-        import tensorflow as tf
-        _model = tf.keras.models.load_model(MODEL_PATH, compile=False)
-        if int(_model.output_shape[-1]) != len(CLASSES):
-            raise ValueError("Model output count does not match the 39 class labels.")
+        with _model_lock:
+            if _model is None:
+                if not MODEL_PATH.exists():
+                    raise FileNotFoundError(f"Model file not found: {MODEL_PATH}")
+                import tensorflow as tf
+                model = tf.keras.models.load_model(MODEL_PATH, compile=False)
+                if int(model.output_shape[-1]) != len(CLASSES):
+                    raise ValueError("Model output count does not match the 39 class labels.")
+                model.predict_on_batch(np.zeros((1, 160, 160, 3), dtype=np.float32))
+                _model = model
     return _model
+
+
+def _warm_model() -> None:
+    try:
+        get_model()
+    except Exception:
+        app.logger.exception("Model warmup failed")
+
+
+def start_model_warmup() -> None:
+    global _model_warmup_started
+    with _model_warmup_lock:
+        if not _model_warmup_started:
+            _model_warmup_started = True
+            Thread(target=_warm_model, name="model-warmup", daemon=True).start()
 
 
 def recommend(label: str, lang: str) -> str:
@@ -168,6 +191,7 @@ def describe(label: str, lang: str) -> tuple[str, str]:
 
 @app.get("/")
 def index():
+    start_model_warmup()
     lang = "kn" if request.args.get("lang") == "kn" else "en"
     with sqlite3.connect(DB_PATH) as db:
         db.row_factory = sqlite3.Row
@@ -188,7 +212,8 @@ def predict():
         flash("ಮಾನ್ಯವಾದ JPG ಅಥವಾ PNG ಚಿತ್ರವನ್ನು ಆಯ್ಕೆಮಾಡಿ." if lang == "kn" else "Choose a valid JPG or PNG image.", "error")
         return redirect(url_for("index", lang=lang))
     try:
-        scores = np.asarray(get_model().predict(np.expand_dims(np.asarray(image, dtype=np.float32), 0), verbose=0))[0]
+        batch = np.expand_dims(np.asarray(image, dtype=np.float32), 0)
+        scores = np.asarray(get_model().predict_on_batch(batch))[0]
     except Exception as exc:
         app.logger.exception("Model prediction failed")
         flash(("ಮಾದರಿಯನ್ನು ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ: " if lang == "kn" else "Could not run the model: ") + str(exc), "error")
