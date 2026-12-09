@@ -13,6 +13,8 @@ __pycache__/
 !.env.example
 
 history.sqlite3
+data/
+models/*.training.keras
 
 .DS_Store
 Thumbs.db

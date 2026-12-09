@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "Fieldwise Crop Health Advisory",
-  "short_name": "Fieldwise",
-  "description": "Kannada and English crop leaf screening and agricultural guidance.",
+  "name": "Fieldwise Arabian Jasmine Advisory",
+  "short_name": "Jasmine",
+  "description": "Kannada and English Arabian Jasmine leaf condition screening.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

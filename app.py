@@ -14,49 +14,32 @@ from PIL import Image, UnidentifiedImageError
 
 ROOT = Path(__file__).resolve().parent
 DB_PATH = ROOT / "history.sqlite3"
-MODEL_PATH = Path(os.environ.get("PLANT_MODEL_PATH", ROOT / "models" / "plant_disease_recog_model_pwp.keras"))
+MODEL_PATH = Path(os.environ.get("ARABIAN_JASMINE_MODEL_PATH", ROOT / "models" / "arabian_jasmine_model.keras"))
 MAX_UPLOAD_BYTES = 8 * 1024 * 1024
 CLASSES = [
-    "Apple___Apple_scab", "Apple___Black_rot", "Apple___Cedar_apple_rust", "Apple___healthy",
-    "Background_without_leaves", "Blueberry___healthy", "Cherry___Powdery_mildew", "Cherry___healthy",
-    "Corn___Cercospora_leaf_spot Gray_leaf_spot", "Corn___Common_rust", "Corn___Northern_Leaf_Blight", "Corn___healthy",
-    "Grape___Black_rot", "Grape___Esca_(Black_Measles)", "Grape___Leaf_blight_(Isariopsis_Leaf_Spot)", "Grape___healthy",
-    "Orange___Haunglongbing_(Citrus_greening)", "Peach___Bacterial_spot", "Peach___healthy", "Pepper,_bell___Bacterial_spot",
-    "Pepper,_bell___healthy", "Potato___Early_blight", "Potato___Late_blight", "Potato___healthy", "Raspberry___healthy",
-    "Soybean___healthy", "Squash___Powdery_mildew", "Strawberry___Leaf_scorch", "Strawberry___healthy",
-    "Tomato___Bacterial_spot", "Tomato___Early_blight", "Tomato___Late_blight", "Tomato___Leaf_Mold",
-    "Tomato___Septoria_leaf_spot", "Tomato___Spider_mites Two-spotted_spider_mite", "Tomato___Target_Spot",
-    "Tomato___Tomato_Yellow_Leaf_Curl_Virus", "Tomato___Tomato_mosaic_virus", "Tomato___healthy",
+    "Anthracnose", "Chlorosis", "Dried Leaf", "Healthy",
+    "Initial Stage", "Leaf Blight", "Leaf Spot", "Pest Damage",
 ]
 
 ADVICE = {
-    "healthy": ("No disease pattern was identified in this image. Continue routine scouting and follow local crop care guidance.", "ಈ ಚಿತ್ರದಲ್ಲಿ ರೋಗದ ಲಕ್ಷಣಗಳು ಕಂಡುಬಂದಿಲ್ಲ. ನಿಯಮಿತವಾಗಿ ಬೆಳೆ ಪರಿಶೀಲಿಸಿ, ಸ್ಥಳೀಯ ಕೃಷಿ ಸಲಹೆಗಳನ್ನು ಅನುಸರಿಸಿ."),
-    "Apple___Apple_scab": ("Remove fallen leaves and prune for airflow. Avoid overhead irrigation; ask a local extension officer about locally registered scab controls.", "ಉದುರಿದ ಎಲೆಗಳನ್ನು ತೆರವುಗೊಳಿಸಿ, ಗಾಳಿಯ ಸಂಚಾರಕ್ಕೆ ಕೊಂಬೆಗಳನ್ನು ಕತ್ತರಿಸಿ. ಮೇಲಿನಿಂದ ನೀರು ಹಾಕುವುದನ್ನು ತಪ್ಪಿಸಿ; ಸ್ಥಳೀಯವಾಗಿ ಅನುಮೋದಿತ ನಿಯಂತ್ರಣ ಕ್ರಮಗಳಿಗಾಗಿ ಕೃಷಿ ಅಧಿಕಾರಿಯನ್ನು ಸಂಪರ್ಕಿಸಿ."),
-    "Apple___Black_rot": ("Prune out affected twigs and remove mummified fruit. Disinfect tools between cuts and avoid injuring branches.", "ಬಾಧಿತ ಕೊಂಬೆಗಳನ್ನು ಕತ್ತರಿಸಿ, ಒಣಗಿದ ಹಣ್ಣುಗಳನ್ನು ತೆಗೆದುಹಾಕಿ. ಕತ್ತರಿಸುವಾಗ ಉಪಕರಣಗಳನ್ನು ಸ್ವಚ್ಛಗೊಳಿಸಿ ಮತ್ತು ಕೊಂಬೆಗಳಿಗೆ ಗಾಯವಾಗದಂತೆ ನೋಡಿಕೊಳ್ಳಿ."),
-    "Corn___Common_rust": ("Scout nearby plants and choose resistant varieties next season. Confirm the diagnosis before applying any crop protection product.", "ಹತ್ತಿರದ ಸಸ್ಯಗಳನ್ನೂ ಪರಿಶೀಲಿಸಿ; ಮುಂದಿನ ಋತುವಿನಲ್ಲಿ ನಿರೋಧಕ ತಳಿಗಳನ್ನು ಪರಿಗಣಿಸಿ. ಯಾವುದೇ ಬೆಳೆ ರಕ್ಷಣಾ ಉತ್ಪನ್ನ ಬಳಸುವ ಮೊದಲು ರೋಗವನ್ನು ದೃಢಪಡಿಸಿ."),
-    "Corn___Northern_Leaf_Blight": ("Remove infected residue where practical and rotate crops. Seek local advice on resistant hybrids and disease management.", "ಸಾಧ್ಯವಾದಲ್ಲಿ ಸೋಂಕಿತ ಅವಶೇಷಗಳನ್ನು ತೆರವುಗೊಳಿಸಿ ಮತ್ತು ಬೆಳೆ ಪರಿವರ್ತನೆ ಮಾಡಿ. ನಿರೋಧಕ ತಳಿಗಳು ಮತ್ತು ನಿರ್ವಹಣೆಗೆ ಸ್ಥಳೀಯ ಸಲಹೆ ಪಡೆಯಿರಿ."),
-    "Grape___Black_rot": ("Remove infected berries and leaf debris, improve canopy airflow, and avoid prolonged leaf wetness.", "ಸೋಂಕಿತ ಹಣ್ಣುಗಳು ಮತ್ತು ಎಲೆ ಅವಶೇಷಗಳನ್ನು ತೆಗೆದುಹಾಕಿ, ಗಾಳಿಯ ಸಂಚಾರ ಹೆಚ್ಚಿಸಿ ಮತ್ತು ಎಲೆಗಳು ದೀರ್ಘಕಾಲ ತೇವವಾಗಿರುವುದನ್ನು ತಪ್ಪಿಸಿ."),
-    "Orange___Haunglongbing_(Citrus_greening)": ("This serious citrus condition needs expert confirmation. Contact your local agricultural department promptly; do not move suspected planting material.", "ಇದು ಗಂಭೀರ ಸಿಟ್ರಸ್ ಸಮಸ್ಯೆಯಾಗಿರಬಹುದು; ತಜ್ಞರಿಂದ ದೃಢೀಕರಣ ಪಡೆಯಿರಿ. ತಕ್ಷಣ ಸ್ಥಳೀಯ ಕೃಷಿ ಇಲಾಖೆಯನ್ನು ಸಂಪರ್ಕಿಸಿ; ಶಂಕಿತ ನೆಡುವ ವಸ್ತುಗಳನ್ನು ಸ್ಥಳಾಂತರಿಸಬೇಡಿ."),
-    "Potato___Early_blight": ("Remove affected foliage where feasible, rotate away from potato and tomato, and water at soil level. Ask an extension officer about locally approved management.", "ಸಾಧ್ಯವಾದಲ್ಲಿ ಬಾಧಿತ ಎಲೆಗಳನ್ನು ತೆಗೆದುಹಾಕಿ, ಆಲೂಗಡ್ಡೆ ಮತ್ತು ಟೊಮೇಟೊ ಬೆಳೆಗಳಿಂದ ಪರಿವರ್ತನೆ ಮಾಡಿ, ಮಣ್ಣಿನ ಮಟ್ಟದಲ್ಲಿ ನೀರು ಹಾಕಿ. ಅನುಮೋದಿತ ನಿರ್ವಹಣೆಗೆ ಕೃಷಿ ಅಧಿಕಾರಿಯನ್ನು ಸಂಪರ್ಕಿಸಿ."),
-    "Potato___Late_blight": ("Late blight can spread quickly. Isolate affected plants where possible and get prompt local expert advice before taking treatment action.", "ತಡವಾದ ಅಂಗಮಾರಿ ವೇಗವಾಗಿ ಹರಡಬಹುದು. ಸಾಧ್ಯವಾದಲ್ಲಿ ಬಾಧಿತ ಸಸ್ಯಗಳನ್ನು ಪ್ರತ್ಯೇಕಿಸಿ, ಚಿಕಿತ್ಸೆಗಿಂತ ಮೊದಲು ತಕ್ಷಣ ಸ್ಥಳೀಯ ತಜ್ಞರ ಸಲಹೆ ಪಡೆಯಿರಿ."),
-    "Tomato___Early_blight": ("Remove lower affected leaves, mulch to reduce soil splash, rotate crops, and water near the soil rather than over foliage.", "ಕೆಳಗಿನ ಬಾಧಿತ ಎಲೆಗಳನ್ನು ತೆಗೆದುಹಾಕಿ, ಮಣ್ಣು ಚಿಮ್ಮುವುದನ್ನು ಕಡಿಮೆ ಮಾಡಲು ಮಲ್ಚ್ ಬಳಸಿ, ಬೆಳೆ ಪರಿವರ್ತನೆ ಮಾಡಿ ಮತ್ತು ಎಲೆಗಳ ಮೇಲೆ ನೀರು ಹಾಕಬೇಡಿ."),
-    "Tomato___Late_blight": ("This disease may spread rapidly. Avoid handling wet plants, limit movement through the crop, and consult a local extension officer promptly.", "ಈ ರೋಗ ವೇಗವಾಗಿ ಹರಡಬಹುದು. ತೇವ ಸಸ್ಯಗಳನ್ನು ಮುಟ್ಟಬೇಡಿ, ಹೊಲದಲ್ಲಿ ಸಂಚಾರ ಕಡಿಮೆ ಮಾಡಿ ಮತ್ತು ತಕ್ಷಣ ಕೃಷಿ ಅಧಿಕಾರಿಯನ್ನು ಸಂಪರ್ಕಿಸಿ."),
-    "Tomato___Bacterial_spot": ("Avoid working among wet plants, clean tools, remove badly affected debris, and use clean seed or transplants.", "ತೇವ ಸಸ್ಯಗಳ ನಡುವೆ ಕೆಲಸ ಮಾಡುವುದನ್ನು ತಪ್ಪಿಸಿ, ಉಪಕರಣಗಳನ್ನು ಸ್ವಚ್ಛಗೊಳಿಸಿ, ತೀವ್ರವಾಗಿ ಬಾಧಿತ ಅವಶೇಷಗಳನ್ನು ತೆಗೆದುಹಾಕಿ ಮತ್ತು ಸ್ವಚ್ಛ ಬೀಜ/ಸಸಿಗಳನ್ನು ಬಳಸಿ."),
-    "Tomato___Tomato_Yellow_Leaf_Curl_Virus": ("Check for whiteflies and symptoms on nearby plants. Remove severely affected plants only after confirmation and seek local integrated pest management advice.", "ಬಿಳಿ ನೊಣಗಳಿವೆಯೇ ಮತ್ತು ಹತ್ತಿರದ ಸಸ್ಯಗಳ ಲಕ್ಷಣಗಳನ್ನೂ ಪರಿಶೀಲಿಸಿ. ದೃಢೀಕರಣದ ನಂತರ ತೀವ್ರವಾಗಿ ಬಾಧಿತ ಸಸ್ಯಗಳನ್ನು ತೆಗೆದುಹಾಕಿ; ಸಮಗ್ರ ಕೀಟ ನಿರ್ವಹಣೆಗೆ ಸ್ಥಳೀಯ ಸಲಹೆ ಪಡೆಯಿರಿ."),
-    "Squash___Powdery_mildew": ("Improve spacing and airflow, remove heavily affected leaves, and avoid excess nitrogen. Confirm locally suitable controls with an extension officer.", "ಸಸ್ಯಗಳ ನಡುವೆ ಅಂತರ ಮತ್ತು ಗಾಳಿಯ ಸಂಚಾರ ಹೆಚ್ಚಿಸಿ, ತೀವ್ರವಾಗಿ ಬಾಧಿತ ಎಲೆಗಳನ್ನು ತೆಗೆದುಹಾಕಿ, ಅತಿಯಾದ ಸಾರಜನಕ ತಪ್ಪಿಸಿ. ಸೂಕ್ತ ನಿಯಂತ್ರಣ ಕ್ರಮಕ್ಕೆ ಕೃಷಿ ಅಧಿಕಾರಿಯನ್ನು ಸಂಪರ್ಕಿಸಿ."),
+    "Healthy": ("No concerning leaf condition was identified. Continue routine checks and follow local jasmine care guidance.", "ಎಲೆಯ ಸ್ಥಿತಿಯಲ್ಲಿ ಗಮನಾರ್ಹ ಸಮಸ್ಯೆ ಕಂಡುಬಂದಿಲ್ಲ. ನಿಯಮಿತವಾಗಿ ಪರಿಶೀಲಿಸಿ, ಸ್ಥಳೀಯ ಮಲ್ಲಿಗೆ ಆರೈಕೆ ಸಲಹೆಗಳನ್ನು ಅನುಸರಿಸಿ."),
+    "Anthracnose": ("Remove fallen and badly affected leaves, keep foliage as dry as practical, and improve airflow. Ask a local horticulture expert to confirm the cause before treatment.", "ಉದುರಿದ ಮತ್ತು ಹೆಚ್ಚು ಬಾಧಿತ ಎಲೆಗಳನ್ನು ತೆಗೆದುಹಾಕಿ, ಎಲೆಗಳು ಸಾಧ್ಯವಾದಷ್ಟು ಒಣವಾಗಿರುವಂತೆ ನೋಡಿಕೊಳ್ಳಿ ಮತ್ತು ಗಾಳಿಯ ಸಂಚಾರ ಹೆಚ್ಚಿಸಿ. ಚಿಕಿತ್ಸೆಗೂ ಮೊದಲು ಸ್ಥಳೀಯ ತೋಟಗಾರಿಕೆ ತಜ್ಞರಿಂದ ಕಾರಣವನ್ನು ದೃಢಪಡಿಸಿ."),
+    "Chlorosis": ("Check whether yellowing affects new or older leaves, review watering and nutrition, and seek local advice before applying fertilizer or other products.", "ಹಳದಿಯಾಗುವಿಕೆ ಹೊಸ ಅಥವಾ ಹಳೆಯ ಎಲೆಗಳಲ್ಲಿ ಇದೆಯೇ ಗಮನಿಸಿ, ನೀರಾವರಿ ಮತ್ತು ಪೋಷಕಾಂಶಗಳನ್ನು ಪರಿಶೀಲಿಸಿ. ಗೊಬ್ಬರ ಅಥವಾ ಇತರ ಉತ್ಪನ್ನ ಬಳಸುವ ಮೊದಲು ಸ್ಥಳೀಯ ಸಲಹೆ ಪಡೆಯಿರಿ."),
+    "Dried Leaf": ("Check soil moisture and recent heat or watering changes. Remove fully dry leaves with clean tools and monitor new growth.", "ಮಣ್ಣಿನ ತೇವಾಂಶ, ಇತ್ತೀಚಿನ ಬಿಸಿಲು ಮತ್ತು ನೀರಾವರಿ ಬದಲಾವಣೆಗಳನ್ನು ಪರಿಶೀಲಿಸಿ. ಸಂಪೂರ್ಣ ಒಣಗಿದ ಎಲೆಗಳನ್ನು ಸ್ವಚ್ಛ ಉಪಕರಣದಿಂದ ತೆಗೆದು ಹೊಸ ಬೆಳವಣಿಗೆಯನ್ನು ಗಮನಿಸಿ."),
+    "Initial Stage": ("This dataset label means early or unclear symptoms, not a confirmed disease. Take a clear follow-up photo and ask a local horticulture expert if symptoms progress.", "ಈ ಡೇಟಾಸೆಟ್ ವರ್ಗವು ಆರಂಭಿಕ ಅಥವಾ ಸ್ಪಷ್ಟವಲ್ಲದ ಲಕ್ಷಣಗಳನ್ನು ಸೂಚಿಸುತ್ತದೆ; ದೃಢಪಟ್ಟ ರೋಗವಲ್ಲ. ಮತ್ತೆ ಸ್ಪಷ್ಟ ಚಿತ್ರ ತೆಗೆದು, ಲಕ್ಷಣಗಳು ಹೆಚ್ಚಾದರೆ ಸ್ಥಳೀಯ ತೋಟಗಾರಿಕೆ ತಜ್ಞರನ್ನು ಸಂಪರ್ಕಿಸಿ."),
+    "Leaf Blight": ("Remove badly affected leaves, avoid prolonged leaf wetness, and monitor nearby jasmine plants. Confirm the diagnosis locally before treatment.", "ಹೆಚ್ಚು ಬಾಧಿತ ಎಲೆಗಳನ್ನು ತೆಗೆದುಹಾಕಿ, ಎಲೆಗಳು ದೀರ್ಘಕಾಲ ತೇವವಾಗಿರುವುದನ್ನು ತಪ್ಪಿಸಿ ಮತ್ತು ಹತ್ತಿರದ ಮಲ್ಲಿಗೆ ಸಸ್ಯಗಳನ್ನು ಗಮನಿಸಿ. ಚಿಕಿತ್ಸೆಗೂ ಮೊದಲು ಸ್ಥಳೀಯವಾಗಿ ರೋಗವನ್ನು ದೃಢಪಡಿಸಿ."),
+    "Leaf Spot": ("Avoid splashing water between plants, remove fallen affected leaves, and monitor whether spots spread. Seek local confirmation before treatment.", "ಸಸ್ಯಗಳ ನಡುವೆ ನೀರು ಚಿಮ್ಮುವುದನ್ನು ತಪ್ಪಿಸಿ, ಬಾಧಿತ ಉದುರಿದ ಎಲೆಗಳನ್ನು ತೆಗೆದು ಕಲೆಗಳು ಹರಡುತ್ತಿವೆಯೇ ಗಮನಿಸಿ. ಚಿಕಿತ್ಸೆಗೂ ಮೊದಲು ಸ್ಥಳೀಯ ದೃಢೀಕರಣ ಪಡೆಯಿರಿ."),
+    "Pest Damage": ("Inspect both sides of leaves and nearby stems for insects or feeding signs. Identify the pest with local expert help before choosing any control.", "ಎಲೆಗಳ ಎರಡೂ ಬದಿಗಳು ಮತ್ತು ಹತ್ತಿರದ ಕಾಂಡಗಳಲ್ಲಿ ಕೀಟ ಅಥವಾ ತಿನ್ನುವ ಗುರುತುಗಳಿವೆಯೇ ಪರಿಶೀಲಿಸಿ. ನಿಯಂತ್ರಣ ಕ್ರಮ ಆರಿಸುವ ಮೊದಲು ಸ್ಥಳೀಯ ತಜ್ಞರಿಂದ ಕೀಟವನ್ನು ಗುರುತಿಸಿ."),
 }
 SYMPTOMS = {
-    "Apple___Apple_scab": ("Olive to dark, scabby spots on leaves or fruit.", "ಎಲೆ ಅಥವಾ ಹಣ್ಣಿನ ಮೇಲೆ ಆಲಿವ್ ಬಣ್ಣದಿಂದ ಕಪ್ಪು ಬಣ್ಣದ ಒರಟು ಕಲೆಗಳು."),
-    "Apple___Black_rot": ("Dark leaf lesions or shriveled, mummified fruit may occur.", "ಎಲೆಗಳ ಮೇಲೆ ಕಪ್ಪು ಗಾಯಗಳು ಅಥವಾ ಒಣಗಿ ಸುಕ್ಕಾದ ಹಣ್ಣುಗಳು ಕಾಣಿಸಬಹುದು."),
-    "Corn___Common_rust": ("Raised reddish-brown pustules may appear on leaf surfaces.", "ಎಲೆಗಳ ಮೇಲ್ಮೈಯಲ್ಲಿ ಕೆಂಪು-ಕಂದು ಬಣ್ಣದ ಉಬ್ಬಿದ ಗುಳ್ಳೆಗಳು ಕಾಣಿಸಬಹುದು."),
-    "Corn___Northern_Leaf_Blight": ("Long, cigar-shaped tan lesions may develop on leaves.", "ಎಲೆಗಳ ಮೇಲೆ ಉದ್ದವಾದ, ಸಿಗಾರ್ ಆಕಾರದ ಕಂದು ಗಾಯಗಳು ಕಾಣಿಸಬಹುದು."),
-    "Potato___Early_blight": ("Older leaves may show brown lesions with concentric rings.", "ಹಳೆಯ ಎಲೆಗಳಲ್ಲಿ ಕೇಂದ್ರೀಕೃತ ವಲಯಗಳಿರುವ ಕಂದು ಗಾಯಗಳು ಕಾಣಿಸಬಹುದು."),
-    "Potato___Late_blight": ("Dark, water-soaked lesions can expand quickly, sometimes with pale growth underneath.", "ನೀರಿನಿಂದ ತೇವವಾದಂತೆ ಕಾಣುವ ಕಪ್ಪು ಗಾಯಗಳು ವೇಗವಾಗಿ ಹರಡಬಹುದು; ಕೆಳಭಾಗದಲ್ಲಿ ಬಿಳಿ ಬೆಳವಣಿಗೆ ಇರಬಹುದು."),
-    "Tomato___Early_blight": ("Lower leaves may show brown, target-like rings and yellowing.", "ಕೆಳಗಿನ ಎಲೆಗಳಲ್ಲಿ ಗುರಿಯಂತಿರುವ ಕಂದು ವಲಯಗಳು ಮತ್ತು ಹಳದಿಯಾಗುವಿಕೆ ಕಾಣಿಸಬಹುದು."),
-    "Tomato___Late_blight": ("Irregular dark, water-soaked patches may spread on leaves and stems.", "ಎಲೆ ಮತ್ತು ಕಾಂಡಗಳಲ್ಲಿ ಅಸಮ ಕಪ್ಪು, ನೀರಿನಿಂದ ತೇವವಾದಂತೆ ಕಾಣುವ ಚುಕ್ಕೆಗಳು ಹರಡಬಹುದು."),
-    "Tomato___Bacterial_spot": ("Small dark, sometimes raised spots may appear on leaves or fruit.", "ಎಲೆ ಅಥವಾ ಹಣ್ಣಿನ ಮೇಲೆ ಸಣ್ಣ ಕಪ್ಪು, ಕೆಲವೊಮ್ಮೆ ಉಬ್ಬಿದ ಕಲೆಗಳು ಕಾಣಿಸಬಹುದು."),
-    "Tomato___Tomato_Yellow_Leaf_Curl_Virus": ("Leaves may yellow, curl upward, and show stunted new growth.", "ಎಲೆಗಳು ಹಳದಿಯಾಗಿ ಮೇಲಕ್ಕೆ ಮುದುಡಬಹುದು; ಹೊಸ ಬೆಳವಣಿಗೆ ಕುಂಠಿತವಾಗಬಹುದು."),
-    "Squash___Powdery_mildew": ("White powder-like patches may spread across leaf surfaces.", "ಎಲೆಗಳ ಮೇಲ್ಮೈಯಲ್ಲಿ ಬಿಳಿ ಪುಡಿಯಂತಿರುವ ಕಲೆಗಳು ಹರಡಬಹುದು."),
+    "Anthracnose": ("Dark, sunken or irregular spots may appear on leaves.", "ಎಲೆಗಳ ಮೇಲೆ ಕಪ್ಪು, ಕುಸಿದ ಅಥವಾ ಅಸಮ ಆಕಾರದ ಕಲೆಗಳು ಕಾಣಿಸಬಹುದು."),
+    "Chlorosis": ("Leaf tissue may appear yellow while veins remain greener.", "ನಾಳಗಳು ಹಸಿರಾಗಿರುವಾಗ ಎಲೆಯ ಭಾಗ ಹಳದಿಯಾಗಿ ಕಾಣಿಸಬಹುದು."),
+    "Dried Leaf": ("Parts of a leaf may look dry, brown, curled or brittle.", "ಎಲೆಯ ಭಾಗಗಳು ಒಣಗಿ, ಕಂದು ಬಣ್ಣವಾಗಿ, ಮುದುಡಿ ಅಥವಾ ಸುಲಭವಾಗಿ ಮುರಿಯುವಂತೆ ಕಾಣಬಹುದು."),
+    "Healthy": ("No clear visible leaf symptoms were identified by the model.", "ಮಾದರಿಯು ಸ್ಪಷ್ಟವಾಗಿ ಕಾಣುವ ಎಲೆ ಲಕ್ಷಣಗಳನ್ನು ಗುರುತಿಸಿಲ್ಲ."),
+    "Initial Stage": ("Early or unclear changes may be present; this class does not identify a specific disease.", "ಆರಂಭಿಕ ಅಥವಾ ಸ್ಪಷ್ಟವಲ್ಲದ ಬದಲಾವಣೆಗಳಿರಬಹುದು; ಈ ವರ್ಗವು ನಿರ್ದಿಷ್ಟ ರೋಗವನ್ನು ಗುರುತಿಸುವುದಿಲ್ಲ."),
+    "Leaf Blight": ("Larger brown or dark patches may affect parts of the leaf.", "ಎಲೆಯ ಭಾಗಗಳಲ್ಲಿ ದೊಡ್ಡ ಕಂದು ಅಥವಾ ಕಪ್ಪು ಚುಕ್ಕೆಗಳು ಕಾಣಿಸಬಹುದು."),
+    "Leaf Spot": ("Small, separate spots may be visible on the leaf surface.", "ಎಲೆಯ ಮೇಲ್ಮೈಯಲ್ಲಿ ಸಣ್ಣ ಪ್ರತ್ಯೇಕ ಕಲೆಗಳು ಕಾಣಿಸಬಹುದು."),
+    "Pest Damage": ("Chewed edges, holes, stippling or other feeding marks may be visible.", "ಅಂಚು ಕಚ್ಚಿದ ಗುರುತುಗಳು, ರಂಧ್ರಗಳು ಅಥವಾ ಇತರ ತಿನ್ನುವ ಗುರುತುಗಳು ಕಾಣಿಸಬಹುದು."),
 }
 
 app = Flask(__name__)
@@ -97,7 +80,7 @@ def get_model():
                 import tensorflow as tf
                 model = tf.keras.models.load_model(MODEL_PATH, compile=False)
                 if int(model.output_shape[-1]) != len(CLASSES):
-                    raise ValueError("Model output count does not match the 39 class labels.")
+                    raise ValueError(f"Model output count does not match the {len(CLASSES)} Arabian Jasmine classes.")
                 model.predict_on_batch(np.zeros((1, 160, 160, 3), dtype=np.float32))
                 _model = model
     return _model
@@ -119,11 +102,6 @@ def start_model_warmup() -> None:
 
 
 def recommend(label: str, lang: str) -> str:
-    if label == "Background_without_leaves":
-        return ("Retake the photo with one whole leaf in focus, in natural light, against a simple background." if lang == "en" else "ಸರಳ ಹಿನ್ನೆಲೆಯ ಮುಂದೆ, ನೈಸರ್ಗಿಕ ಬೆಳಕಿನಲ್ಲಿ, ಒಂದು ಸಂಪೂರ್ಣ ಎಲೆಯನ್ನು ಸ್ಪಷ್ಟವಾಗಿ ಕಾಣುವಂತೆ ಮತ್ತೆ ಫೋಟೋ ತೆಗೆಯಿರಿ.")
-    healthy = label.lower().endswith("healthy")
-    if healthy:
-        return ADVICE["healthy"][0 if lang == "en" else 1]
     if label in ADVICE:
         return ADVICE[label][0 if lang == "en" else 1]
     if lang == "kn":
@@ -132,22 +110,17 @@ def recommend(label: str, lang: str) -> str:
 
 
 def symptoms(label: str, lang: str) -> str:
-    if label == "Background_without_leaves":
-        return ("The image did not contain a clear supported leaf." if lang == "en" else "ಚಿತ್ರದಲ್ಲಿ ಮಾದರಿಗೆ ಹೊಂದುವ ಸ್ಪಷ್ಟ ಎಲೆ ಕಂಡುಬಂದಿಲ್ಲ.")
-    if label.lower().endswith("healthy"):
-        return "No clear disease symptoms were identified by the model." if lang == "en" else "ಮಾದರಿಯು ಸ್ಪಷ್ಟ ರೋಗ ಲಕ್ಷಣಗಳನ್ನು ಗುರುತಿಸಿಲ್ಲ."
     if label in SYMPTOMS:
         return SYMPTOMS[label][0 if lang == "en" else 1]
     if lang == "kn":
         return "ಈ ವರ್ಗಕ್ಕೆ ಹೊಂದುವ ಎಲೆ ಮಾದರಿಯನ್ನು ಗುರುತಿಸಲಾಗಿದೆ. ಲಕ್ಷಣಗಳ ದೃಢೀಕರಣಕ್ಕಾಗಿ ಎಲೆಯ ಎರಡೂ ಬದಿಗಳನ್ನು ಮತ್ತು ಹತ್ತಿರದ ಸಸ್ಯಗಳನ್ನು ಪರಿಶೀಲಿಸಿ."
-    return "The image matched this disease class. Check both leaf surfaces and nearby plants to confirm visible symptoms."
+    return "The image matched this leaf-condition class. Check both leaf surfaces and nearby plants to confirm visible symptoms."
 
 
 def product_searches(label: str) -> list[dict[str, str]]:
-    if label.lower().endswith("healthy") or label == "Background_without_leaves":
+    if label in {"Healthy", "Initial Stage"}:
         return []
-    crop, disease = label.split("___", 1)
-    query = quote_plus(f"{crop.replace('_', ' ')} {disease.replace('_', ' ')} crop protection")
+    query = quote_plus(f"Arabian jasmine {label} plant care")
     return [
         {"name": "Amazon India", "url": f"https://www.amazon.in/s?k={query}"},
         {"name": "Flipkart", "url": f"https://www.flipkart.com/search?q={query}"},
@@ -160,33 +133,26 @@ def chat_answer(message: str, label: str, lang: str) -> str:
     if any(word in q for word in ("symptom", "ಲಕ್ಷಣ", "ಹೇಗೆ ಕಾಣ", "ಏನು ರೋಗ")):
         return symptoms(label, lang)
     if any(word in q for word in ("medicine", "product", "chemical", "spray", "ಮದ್ದು", "ಔಷಧ", "ಸಿಂಪಡ", "ಔಷಧಿ")):
-        return ("ನಿಮ್ಮ ಬೆಳೆ ಮತ್ತು ರೋಗಕ್ಕೆ ಸರಿಹೊಂದುವ ಉತ್ಪನ್ನಗಳನ್ನು ಹುಡುಕಲು ಕೆಳಗಿನ ಅಂಗಡಿ ಲಿಂಕ್‌ಗಳನ್ನು ಬಳಸಿ. ಖರೀದಿಸುವ ಮೊದಲು ಲೇಬಲ್‌ನಲ್ಲಿ ನಿಮ್ಮ ಬೆಳೆ ಮತ್ತು ರೋಗಕ್ಕೆ ಅನುಮತಿ ಇದೆಯೇ ಪರಿಶೀಲಿಸಿ; ಪ್ರಮಾಣ ಮತ್ತು ಕೊಯ್ಲಿಗೆ ಮುಂಚಿನ ಅವಧಿಗೆ ಲೇಬಲ್/ಕೃಷಿ ಅಧಿಕಾರಿಯ ಸಲಹೆ ಅನುಸರಿಸಿ." if lang == "kn" else "Use the shop links below to look for products for this crop and disease. Before buying, check that the label covers your crop and disease; follow the label and local extension advice for dose and pre-harvest interval.")
+        return ("ಮಾದರಿಯ ಊಹೆಯ ಆಧಾರದ ಮೇಲೆ ಮದ್ದು ಬಳಸಬೇಡಿ. ಅರೇಬಿಯನ್ ಮಲ್ಲಿಗೆಗೆ ಸೂಕ್ತವಾದ ಕ್ರಮವನ್ನು ಸ್ಥಳೀಯ ತೋಟಗಾರಿಕೆ ತಜ್ಞರಿಂದ ದೃಢಪಡಿಸಿ; ಯಾವುದೇ ಉತ್ಪನ್ನದ ಲೇಬಲ್ ಮತ್ತು ಬಳಕೆ ಸೂಚನೆಗಳನ್ನು ಅನುಸರಿಸಿ." if lang == "kn" else "Do not choose a treatment from the model's match alone. Ask a local horticulture expert to confirm a suitable option for Arabian Jasmine, and follow any product label and directions.")
     if any(word in q for word in ("solution", "treat", "control", "prevent", "what should i do", "do now", "next step", "how to manage", "ಪರಿಹಾರ", "ನಿಯಂತ್ರಣ", "ತಡೆ", "ಏನು ಮಾಡ", "ಚಿಕಿತ್ಸೆ")):
         return recommend(label, lang)
     if any(word in q for word in ("spread", "contagious", "ಹರಡ", "ಸೋಂಕು")):
         return ("ಬಾಧಿತ ಎಲೆಗಳನ್ನು ಮುಟ್ಟಿದ ನಂತರ ಕೈ ಮತ್ತು ಉಪಕರಣಗಳನ್ನು ಸ್ವಚ್ಛಗೊಳಿಸಿ. ತೇವ ಸಸ್ಯಗಳ ನಡುವೆ ಕೆಲಸ ಮಾಡುವುದನ್ನು ತಪ್ಪಿಸಿ, ಹತ್ತಿರದ ಸಸ್ಯಗಳನ್ನೂ ಪರಿಶೀಲಿಸಿ. ಇದು ಸಾಂಕ್ರಾಮಿಕವೇ ಎಂಬುದನ್ನು ಸ್ಥಳೀಯ ತಜ್ಞರಿಂದ ದೃಢಪಡಿಸಿ." if lang == "kn" else "Clean hands and tools after handling affected leaves, avoid working among wet plants, and check nearby plants. Ask a local expert to confirm how this condition spreads in your crop.")
-    return ("ನಿಮ್ಮ ಪ್ರಶ್ನೆಯನ್ನು ಸ್ವಲ್ಪ ವಿವರಿಸಿ — ಲಕ್ಷಣಗಳು, ಪರಿಹಾರ, ಅಥವಾ ಉತ್ಪನ್ನ ಹುಡುಕಾಟದ ಬಗ್ಗೆ ಕೇಳಬಹುದು. ರೋಗದ ಊಹೆ ಮಾತ್ರದಿಂದ ಔಷಧ ಪ್ರಮಾಣ ಹೇಳುವುದು ಸುರಕ್ಷಿತವಲ್ಲ." if lang == "kn" else "Could you be more specific? Ask about symptoms, next steps, or finding a product. A model prediction alone is not enough to safely recommend a chemical dose.")
+    return ("ನಿಮ್ಮ ಪ್ರಶ್ನೆಯನ್ನು ಸ್ವಲ್ಪ ವಿವರಿಸಿ — ಲಕ್ಷಣಗಳು ಅಥವಾ ಮುಂದಿನ ಕ್ರಮದ ಬಗ್ಗೆ ಕೇಳಬಹುದು. ಮಾದರಿಯ ಊಹೆ ಮಾತ್ರದಿಂದ ಔಷಧ ಪ್ರಮಾಣ ಹೇಳುವುದು ಸುರಕ್ಷಿತವಲ್ಲ." if lang == "kn" else "Could you be more specific? Ask about symptoms or next steps. A model prediction alone is not enough to safely recommend a chemical dose.")
 
 
 def describe(label: str, lang: str) -> tuple[str, str]:
-    if label == "Background_without_leaves":
-        return ("No supported leaf class", "ಈ ಮಾದರಿಗೆ ಹೊಂದುವ ಎಲೆ ಕಂಡುಬಂದಿಲ್ಲ")
-    crop, disease = label.split("___", 1)
-    crop = crop.replace(",_", " ").replace("_", " ")
-    disease = disease.replace("_", " ").replace("  ", " ")
-    pretty = f"{crop} — {disease}"
-    kn_crops = {"Apple":"ಸೇಬು", "Blueberry":"ಬ್ಲೂಬೆರಿ", "Cherry":"ಚೆರ್ರಿ", "Corn":"ಮೆಕ್ಕೆಜೋಳ", "Grape":"ದ್ರಾಕ್ಷಿ", "Orange":"ಕಿತ್ತಳೆ", "Peach":"ಪೀಚ್", "Pepper, bell":"ದೊಣ್ಣೆ ಮೆಣಸಿನಕಾಯಿ", "Potato":"ಆಲೂಗಡ್ಡೆ", "Raspberry":"ರಾಸ್ಪ್ಬೆರಿ", "Soybean":"ಸೋಯಾಬೀನ್", "Squash":"ಸ್ಕ್ವ್ಯಾಶ್", "Strawberry":"ಸ್ಟ್ರಾಬೆರಿ", "Tomato":"ಟೊಮೇಟೊ"}
-    kn_diseases = {
-        "Apple___Apple_scab":"ಆಪಲ್ ಸ್ಕ್ಯಾಬ್ ರೋಗ", "Apple___Black_rot":"ಕಪ್ಪು ಕೊಳೆ ರೋಗ", "Apple___Cedar_apple_rust":"ಸೀಡರ್-ಆಪಲ್ ತುಕ್ಕು ರೋಗ", "Apple___healthy":"ಆರೋಗ್ಯಕರ",
-        "Blueberry___healthy":"ಆರೋಗ್ಯಕರ", "Cherry___Powdery_mildew":"ಬೂದಿ ಶಿಲೀಂಧ್ರ ರೋಗ", "Cherry___healthy":"ಆರೋಗ್ಯಕರ",
-        "Corn___Cercospora_leaf_spot Gray_leaf_spot":"ಎಲೆ ಚುಕ್ಕೆ ರೋಗ", "Corn___Common_rust":"ಸಾಮಾನ್ಯ ತುಕ್ಕು ರೋಗ", "Corn___Northern_Leaf_Blight":"ಉತ್ತರ ಎಲೆ ಅಂಗಮಾರಿ", "Corn___healthy":"ಆರೋಗ್ಯಕರ",
-        "Grape___Black_rot":"ಕಪ್ಪು ಕೊಳೆ ರೋಗ", "Grape___Esca_(Black_Measles)":"ಎಸ್ಕಾ (ಕಪ್ಪು ದಡಾರ) ರೋಗ", "Grape___Leaf_blight_(Isariopsis_Leaf_Spot)":"ಎಲೆ ಅಂಗಮಾರಿ ರೋಗ", "Grape___healthy":"ಆರೋಗ್ಯಕರ",
-        "Orange___Haunglongbing_(Citrus_greening)":"ಸಿಟ್ರಸ್ ಗ್ರೀನಿಂಗ್ ರೋಗ", "Peach___Bacterial_spot":"ಬ್ಯಾಕ್ಟೀರಿಯಾ ಎಲೆ ಚುಕ್ಕೆ ರೋಗ", "Peach___healthy":"ಆರೋಗ್ಯಕರ",
-        "Pepper,_bell___Bacterial_spot":"ಬ್ಯಾಕ್ಟೀರಿಯಾ ಎಲೆ ಚುಕ್ಕೆ ರೋಗ", "Pepper,_bell___healthy":"ಆರೋಗ್ಯಕರ", "Potato___Early_blight":"ಆರಂಭಿಕ ಅಂಗಮಾರಿ", "Potato___Late_blight":"ತಡವಾದ ಅಂಗಮಾರಿ", "Potato___healthy":"ಆರೋಗ್ಯಕರ",
-        "Raspberry___healthy":"ಆರೋಗ್ಯಕರ", "Soybean___healthy":"ಆರೋಗ್ಯಕರ", "Squash___Powdery_mildew":"ಬೂದಿ ಶಿಲೀಂಧ್ರ ರೋಗ", "Strawberry___Leaf_scorch":"ಎಲೆ ಸುಡು ರೋಗ", "Strawberry___healthy":"ಆರೋಗ್ಯಕರ",
-        "Tomato___Bacterial_spot":"ಬ್ಯಾಕ್ಟೀರಿಯಾ ಎಲೆ ಚುಕ್ಕೆ ರೋಗ", "Tomato___Early_blight":"ಆರಂಭಿಕ ಅಂಗಮಾರಿ", "Tomato___Late_blight":"ತಡವಾದ ಅಂಗಮಾರಿ", "Tomato___Leaf_Mold":"ಎಲೆ ಬೂಸ್ಟ್ ರೋಗ", "Tomato___Septoria_leaf_spot":"ಸೆಪ್ಟೋರಿಯಾ ಎಲೆ ಚುಕ್ಕೆ ರೋಗ", "Tomato___Spider_mites Two-spotted_spider_mite":"ಜೇಡ ಹುಳುವಿನ ಬಾಧೆ", "Tomato___Target_Spot":"ಗುರಿ ಚುಕ್ಕೆ ರೋಗ", "Tomato___Tomato_Yellow_Leaf_Curl_Virus":"ಟೊಮೇಟೊ ಹಳದಿ ಎಲೆ ಮುದುಡುವ ವೈರಸ್", "Tomato___Tomato_mosaic_virus":"ಟೊಮೇಟೊ ಮೊಸಾಯಿಕ್ ವೈರಸ್", "Tomato___healthy":"ಆರೋಗ್ಯಕರ",
+    kannada = {
+        "Anthracnose": "ಆಂಥ್ರಾಕ್ನೋಸ್",
+        "Chlorosis": "ಎಲೆ ಹಳದಿಯಾಗುವಿಕೆ",
+        "Dried Leaf": "ಒಣಗಿದ ಎಲೆ",
+        "Healthy": "ಆರೋಗ್ಯಕರ",
+        "Initial Stage": "ಆರಂಭಿಕ ಹಂತ",
+        "Leaf Blight": "ಎಲೆ ಅಂಗಮಾರಿ",
+        "Leaf Spot": "ಎಲೆ ಚುಕ್ಕೆ",
+        "Pest Damage": "ಕೀಟ ಹಾನಿ",
     }
-    return pretty, f"{kn_crops.get(crop, crop)} — {kn_diseases.get(label, disease)}"
+    return f"Arabian Jasmine — {label}", f"ಅರೇಬಿಯನ್ ಮಲ್ಲಿಗೆ — {kannada[label]}"
 
 
 @app.get("/")
@@ -195,7 +161,11 @@ def index():
     lang = "kn" if request.args.get("lang") == "kn" else "en"
     with sqlite3.connect(DB_PATH) as db:
         db.row_factory = sqlite3.Row
-        history = db.execute("SELECT * FROM detections ORDER BY id DESC LIMIT 8").fetchall()
+        placeholders = ",".join("?" for _ in CLASSES)
+        history = db.execute(
+            f"SELECT * FROM detections WHERE label IN ({placeholders}) ORDER BY id DESC LIMIT 8",
+            CLASSES,
+        ).fetchall()
     return render_template("index.html", lang=lang, history=history)
 
 
@@ -207,7 +177,7 @@ def predict():
         flash("ದಯವಿಟ್ಟು ಎಲೆಯ ಚಿತ್ರವನ್ನು ಆಯ್ಕೆಮಾಡಿ." if lang == "kn" else "Choose a leaf image to continue.", "error")
         return redirect(url_for("index", lang=lang))
     try:
-        image = Image.open(upload.stream).convert("RGB").resize((160, 160))
+        image = Image.open(upload.stream).convert("RGB").resize((160, 160), Image.Resampling.BILINEAR)
     except (UnidentifiedImageError, OSError):
         flash("ಮಾನ್ಯವಾದ JPG ಅಥವಾ PNG ಚಿತ್ರವನ್ನು ಆಯ್ಕೆಮಾಡಿ." if lang == "kn" else "Choose a valid JPG or PNG image.", "error")
         return redirect(url_for("index", lang=lang))

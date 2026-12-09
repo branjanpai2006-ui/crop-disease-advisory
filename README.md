@@ -1,19 +1,28 @@
-# AI-Based Crop Disease Detection and Intelligent Agricultural Advisory Framework Using Deep Learning
+# Arabian Jasmine Leaf Condition Screening and Agricultural Advisory
 
-A Flask prototype based on the supplied synopsis, training notebook, and 39-class Keras model. It provides image screening, a switchable Kannada/English results and guided chat, disease-specific next steps, marketplace search links, confidence display, and local detection history.
+A Flask prototype for screening Arabian Jasmine (*Jasminum sambac*) leaves. It provides an eight-class condition match, Kannada/English results and guided chat, conservative next steps, confidence display, and local detection history.
 
 ## Clone the repository
 
-The Keras model is stored with Git LFS. Install Git LFS before cloning, then run `git lfs install`. If you already cloned the repository without the model, run `git lfs pull`.
+Keras model files are stored with Git LFS. Install Git LFS before cloning, then run `git lfs install`. If you already cloned the repository without the source model, run `git lfs pull`.
 
-## Run locally
+## Prepare the Arabian Jasmine model
+
+The app's Jasmine model is trained from the [Arabian Jasmine Leaf Condition Dataset (AJLCD-2025)](https://data.mendeley.com/datasets/nwdzwk89zs/1), which contains 6,315 images in eight classes. The dataset download is about 2.14 GiB and requires an internet connection.
 
 1. Install Python 3.10 or 3.11 and create an environment.
 2. Install dependencies with `pip install -r requirements.txt`.
-3. Ensure `models/plant_disease_recog_model_pwp.keras` is present; Git LFS downloads it when cloning with Git LFS installed.
-4. Run `python app.py`, then open `http://127.0.0.1:5000`.
+3. Ensure `models/plant_disease_recog_model_pwp.keras` is present; Git LFS downloads it when cloning with Git LFS installed. This is the EfficientNetB4 transfer-learning source model.
+4. Run `python train_arabian_jasmine.py`. The script downloads the dataset into the ignored `data/arabian_jasmine/` directory, fine-tunes an eight-class model, and saves `models/arabian_jasmine_model.keras`.
+5. To only download the images, run `python train_arabian_jasmine.py --download-only`. Rerunning training reuses complete downloads.
 
-TensorFlow may require a compatible platform build. Set `PLANT_MODEL_PATH` if the model is stored elsewhere.
+The dataset is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0). Cite: Rokonozzaman Ayon et al., *Arabian Jasmine Leaf Condition Dataset (AJLCD-2025)*, Mendeley Data, DOI: [10.17632/nwdzwk89zs.1](https://doi.org/10.17632/nwdzwk89zs.1). The source dataset names one class `Cholorosis`; the training script maps that spelling to `Chlorosis`.
+
+## Run locally
+
+After training, run `python app.py` and open `http://127.0.0.1:5000`. Set `ARABIAN_JASMINE_MODEL_PATH` if the trained model is stored elsewhere. The app intentionally does not fall back to the old 39-class PlantVillage model.
+
+TensorFlow may require a compatible platform build.
 
 ## Install on a phone
 
@@ -26,13 +35,13 @@ The app must be deployed to an HTTPS host before these installation steps will w
 
 ## Model and data notes
 
-- Architecture: EfficientNetB4 feature extractor with a 39-class output head.
-- Input: RGB image resized to 160×160. This app supplies RGB pixel values in the 0–255 range, matching the notebook pipeline where EfficientNet preprocessing is embedded in the saved model.
-- The training notebook reports 96.45% test accuracy on its held-out split. This is the notebook's result, not an independent validation or a guarantee for field images.
-- Class order is copied from the notebook's `image_dataset_from_directory` output. Keep it aligned if replacing the model.
+- Architecture: EfficientNetB4 feature extractor with an eight-class output head trained on AJLCD-2025.
+- Classes: Anthracnose, Chlorosis, Dried Leaf, Healthy, Initial Stage, Leaf Blight, Leaf Spot, and Pest Damage. “Initial Stage” is the dataset's broad label, not a diagnosis of a specific disease.
+- Input: RGB image resized to 160×160. The model and app use pixel values in the 0–255 range.
+- The dataset was collected in Bangladesh and contains processed leaf images with white backgrounds; use a clear leaf photo against a plain light background for a closer match. Accuracy on these images does not guarantee performance on other cultivars, locations, cameras, or field conditions; confirm results with a local horticulture expert.
 - Images are processed in memory and not saved. SQLite stores the original filename, predicted class, confidence, and timestamp in `history.sqlite3`.
 - The result screen has an English/Kannada switch that preserves the latest prediction. The farmer help chat is a small rule-guided Q&A flow, not a generative AI service.
-- Marketplace links are crop/disease search results (Amazon India, Flipkart, AgriBegri), not endorsements or verified prescriptions for a specific item. Always check the current product label for crop and disease coverage and consult the local agriculture officer. Do not infer pesticide dose from the model.
+- Marketplace links are generic Arabian Jasmine condition searches (Amazon India, Flipkart, AgriBegri), not endorsements or treatment recommendations. Check the current product label and consult a local horticulture expert before use. Do not infer pesticide dose from the model.
 
 ## Advisory and safety
 
