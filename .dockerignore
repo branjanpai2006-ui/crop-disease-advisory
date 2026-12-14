@@ -1,0 +1,12 @@
+.git
+.venv
+venv
+ENV
+__pycache__
+.pytest_cache
+.mypy_cache
+.ruff_cache
+data
+history.sqlite3
+models/plant_disease_recog_model_pwp.keras
+models/*.training.keras

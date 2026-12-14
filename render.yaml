@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: fieldwise-jasmine
+    runtime: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /
+    envVars:
+      - key: SECRET_KEY
+        generateValue: true

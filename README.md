@@ -33,6 +33,17 @@ The app is installable as a PWA on iPhone and Android when served from an HTTPS 
 
 The app must be deployed to an HTTPS host before these installation steps will work. Set a strong `SECRET_KEY` for any public deployment.
 
+## Deploy a mobile-ready web app
+
+The repository includes a Render Blueprint and Dockerfile for a stable HTTPS URL:
+
+1. Push this repository, including the Git LFS model files, to GitHub.
+2. In Render, choose **New > Blueprint**, connect the repository, and deploy the `render.yaml` configuration.
+3. Wait for the service to finish its first build, then open its `onrender.com` URL on your phone.
+4. Install it from the browser: in Safari tap **Share > Add to Home Screen**; in Chrome tap **Install app** or **Add to Home screen**.
+
+The free Render plan is suitable for a demo, not guaranteed always-on service: it sleeps after 15 minutes without traffic, the first visit after sleep can take about a minute, and local history is lost when the service restarts. For an always-on app and durable history, use a paid instance and persistent database/storage. The free instance has limited memory, so verify model loading after deployment.
+
 ## Model and data notes
 
 - Architecture: EfficientNetB4 feature extractor with an eight-class output head trained on AJLCD-2025.
