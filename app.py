@@ -1,11 +1,12 @@
 """AI-Based Crop Disease Detection and Intelligent Agricultural Advisory Framework."""
 from __future__ import annotations
 
+import gc
 import os
 import sqlite3
 from datetime import datetime
 from pathlib import Path
-from threading import Lock, Thread
+from threading import Lock
 from urllib.parse import quote_plus
 
 import numpy as np
@@ -54,8 +55,7 @@ _model = None
 _model_lock = Lock()
 _leaf_detector = None
 _leaf_detector_lock = Lock()
-_model_warmup_lock = Lock()
-_model_warmup_started = False
+_prediction_lock = Lock()
 
 
 @app.get("/manifest.webmanifest")
@@ -88,7 +88,6 @@ def get_model():
                 model = tf.keras.models.load_model(MODEL_PATH, compile=False)
                 if int(model.output_shape[-1]) != len(CLASSES):
                     raise ValueError(f"Model output count does not match the {len(CLASSES)} Arabian Jasmine classes.")
-                model.predict_on_batch(np.zeros((1, *IMAGE_SIZE, 3), dtype=np.float32))
                 _model = model
     return _model
 
@@ -109,25 +108,30 @@ def get_leaf_detector():
                     raise ValueError(f"Leaf gate input shape must be {(*IMAGE_SIZE, 3)}.")
                 if int(detector.output_shape[-1]) != LEAF_GATE_CLASS_COUNT:
                     raise ValueError("Leaf gate must have exactly two outputs: leaf, not_leaf.")
-                detector.predict_on_batch(np.zeros((1, *IMAGE_SIZE, 3), dtype=np.float32))
                 _leaf_detector = detector
     return _leaf_detector
 
 
-def _warm_model() -> None:
-    try:
-        get_leaf_detector()
-        get_model()
-    except Exception:
-        app.logger.exception("Model warmup failed")
+def _release_model() -> None:
+    global _model
+    with _model_lock:
+        loaded = _model is not None
+        _model = None
+    if loaded:
+        import tensorflow as tf
+        tf.keras.backend.clear_session()
+        gc.collect()
 
 
-def start_model_warmup() -> None:
-    global _model_warmup_started
-    with _model_warmup_lock:
-        if not _model_warmup_started:
-            _model_warmup_started = True
-            Thread(target=_warm_model, name="model-warmup", daemon=True).start()
+def _release_leaf_detector() -> None:
+    global _leaf_detector
+    with _leaf_detector_lock:
+        loaded = _leaf_detector is not None
+        _leaf_detector = None
+    if loaded:
+        import tensorflow as tf
+        tf.keras.backend.clear_session()
+        gc.collect()
 
 
 def recommend(label: str, lang: str) -> str:
@@ -186,7 +190,6 @@ def describe(label: str, lang: str) -> tuple[str, str]:
 
 @app.get("/")
 def index():
-    start_model_warmup()
     lang = "kn" if request.args.get("lang") == "kn" else "en"
     with sqlite3.connect(DB_PATH) as db:
         db.row_factory = sqlite3.Row
@@ -212,51 +215,64 @@ def predict():
         return redirect(url_for("index", lang=lang))
 
     batch = np.expand_dims(np.asarray(image, dtype=np.float32), 0)
-    try:
-        gate_batch = np.asarray(get_leaf_detector().predict_on_batch(batch))
-        if (
-            gate_batch.shape != (1, LEAF_GATE_CLASS_COUNT)
-            or not np.isfinite(gate_batch).all()
-            or np.any(gate_batch < 0)
-            or np.any(gate_batch > 1)
-            or not np.allclose(gate_batch.sum(axis=1), 1.0, atol=1e-3)
-        ):
-            raise ValueError("Leaf gate returned invalid scores.")
-        gate_scores = gate_batch[0]
-        if (
-            int(np.argmax(gate_scores)) != LEAF_CLASS_INDEX
-            or gate_scores[LEAF_CLASS_INDEX] < LEAF_GATE_THRESHOLD
-        ):
+    with _prediction_lock:
+        detector = None
+        try:
+            detector = get_leaf_detector()
+            gate_batch = np.asarray(detector.predict_on_batch(batch))
+            if (
+                gate_batch.shape != (1, LEAF_GATE_CLASS_COUNT)
+                or not np.isfinite(gate_batch).all()
+                or np.any(gate_batch < 0)
+                or np.any(gate_batch > 1)
+                or not np.allclose(gate_batch.sum(axis=1), 1.0, atol=1e-3)
+            ):
+                raise ValueError("Leaf gate returned invalid scores.")
+            gate_scores = gate_batch[0]
+            if (
+                int(np.argmax(gate_scores)) != LEAF_CLASS_INDEX
+                or gate_scores[LEAF_CLASS_INDEX] < LEAF_GATE_THRESHOLD
+            ):
+                flash(
+                    "ಚಿತ್ರದಲ್ಲಿ ಸ್ಪಷ್ಟ ಎಲೆ ಕಾಣುತ್ತಿಲ್ಲ. ಒಂದು ಎಲೆಯನ್ನು ಹತ್ತಿರದಿಂದ, ಸರಳ ಹಿನ್ನೆಲೆಯ ಮೇಲೆ ಮತ್ತೆ ಚಿತ್ರಿಸಿ."
+                    if lang == "kn"
+                    else "We could not confirm a clear leaf in this photo. Retake it with one leaf in focus against a plain background.",
+                    "error",
+                )
+                return redirect(url_for("index", lang=lang))
+        except FileNotFoundError as exc:
+            app.logger.warning("Leaf gate is not configured: %s", exc)
             flash(
-                "ಚಿತ್ರದಲ್ಲಿ ಸ್ಪಷ್ಟ ಎಲೆ ಕಾಣುತ್ತಿಲ್ಲ. ಒಂದು ಎಲೆಯನ್ನು ಹತ್ತಿರದಿಂದ, ಸರಳ ಹಿನ್ನೆಲೆಯ ಮೇಲೆ ಮತ್ತೆ ಚಿತ್ರಿಸಿ."
+                "ಎಲೆ ಪರಿಶೀಲನಾ ಮಾದರಿ ಇನ್ನೂ ತರಬೇತಿಯಾಗಿಲ್ಲ. ಮೊದಲು ಎಲೆ/ಎಲೆಯಲ್ಲದ ಚಿತ್ರಗಳಿಂದ ತರಬೇತಿ ನೀಡಿ."
                 if lang == "kn"
-                else "We could not confirm a clear leaf in this photo. Retake it with one leaf in focus against a plain background.",
+                else "The leaf-check model is not trained yet. Train it first using labelled leaf and not_leaf images.",
                 "error",
             )
             return redirect(url_for("index", lang=lang))
-    except FileNotFoundError as exc:
-        app.logger.warning("Leaf gate is not configured: %s", exc)
-        flash(
-            "ಎಲೆ ಪರಿಶೀಲನಾ ಮಾದರಿ ಇನ್ನೂ ತರಬೇತಿಯಾಗಿಲ್ಲ. ಮೊದಲು ಎಲೆ/ಎಲೆಯಲ್ಲದ ಚಿತ್ರಗಳಿಂದ ತರಬೇತಿ ನೀಡಿ."
-            if lang == "kn"
-            else "The leaf-check model is not trained yet. Train it first using labelled leaf and not_leaf images.",
-            "error",
-        )
-        return redirect(url_for("index", lang=lang))
-    except Exception as exc:
-        app.logger.exception("Leaf gate failed")
-        flash(
-            ("ಎಲೆ ಪರಿಶೀಲನೆ ನಡೆಸಲಾಗಲಿಲ್ಲ: " if lang == "kn" else "Could not verify the leaf image: ") + str(exc),
-            "error",
-        )
-        return redirect(url_for("index", lang=lang))
+        except Exception as exc:
+            app.logger.exception("Leaf gate failed")
+            flash(
+                ("ಎಲೆ ಪರಿಶೀಲನೆ ನಡೆಸಲಾಗಲಿಲ್ಲ: " if lang == "kn" else "Could not verify the leaf image: ") + str(exc),
+                "error",
+            )
+            return redirect(url_for("index", lang=lang))
+        finally:
+            if detector is not None:
+                del detector
+                _release_leaf_detector()
 
-    try:
-        scores = np.asarray(get_model().predict_on_batch(batch))[0]
-    except Exception as exc:
-        app.logger.exception("Model prediction failed")
-        flash(("ಮಾದರಿಯನ್ನು ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ: " if lang == "kn" else "Could not run the model: ") + str(exc), "error")
-        return redirect(url_for("index", lang=lang))
+        model = None
+        try:
+            model = get_model()
+            scores = np.asarray(model.predict_on_batch(batch))[0]
+        except Exception as exc:
+            app.logger.exception("Model prediction failed")
+            flash(("ಮಾದರಿಯನ್ನು ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ: " if lang == "kn" else "Could not run the model: ") + str(exc), "error")
+            return redirect(url_for("index", lang=lang))
+        finally:
+            if model is not None:
+                del model
+                _release_model()
     idx = int(np.argmax(scores))
     label = CLASSES[idx]
     confidence = float(scores[idx]) * 100

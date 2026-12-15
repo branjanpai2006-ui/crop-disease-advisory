@@ -38,6 +38,8 @@ python train_leaf_detector.py
 
 The script saves `models/leaf_detector.keras`. It reserves a validation split, saves the best validation checkpoint, and optionally fine-tunes the last EfficientNetB4 layers. The app accepts an image only when the gate predicts `leaf` with a score of at least `LEAF_GATE_THRESHOLD` (currently 0.80). This softmax score is not calibrated confidence, so the cutoff is only a conservative screen and cannot guarantee rejection of every non-leaf image. Include varied mobile-camera non-leaf photos in `not_leaf/`, and reserve separate mobile photos of both classes for validation before deployment.
 
+At runtime, the free-tier configuration runs one prediction at a time and loads the leaf gate and Jasmine classifier sequentially, releasing each model after inference to reduce peak memory. This can make uploads slower. If Render still reports out-of-memory restarts, deploy smaller models or upgrade the service's memory.
+
 ## Run locally
 
 After training both models, ensure `models/arabian_jasmine_model.keras` and `models/leaf_detector.keras` are present, run `python app.py`, and open `http://127.0.0.1:5000`. Set `ARABIAN_JASMINE_MODEL_PATH` or `LEAF_DETECTOR_MODEL_PATH` if either model is stored elsewhere. Uploads are rejected if the leaf gate is missing or fails; the app does not fall back to the 39-class model.

@@ -50,6 +50,16 @@ class PredictRouteTests(unittest.TestCase):
         stream.seek(0)
         return stream, "test.png"
 
+    def test_home_page_does_not_load_models(self) -> None:
+        with patch.object(app_module, "get_leaf_detector") as detector, patch.object(
+            app_module, "get_model"
+        ) as jasmine:
+            response = self.client.get("/")
+
+        self.assertEqual(response.status_code, 200)
+        detector.assert_not_called()
+        jasmine.assert_not_called()
+
     def test_not_leaf_prediction_is_rejected_before_jasmine_model(self) -> None:
         detector = FixedModel(1, app_module.LEAF_GATE_CLASS_COUNT)
         jasmine = FixedModel(3, len(app_module.CLASSES))
@@ -114,9 +124,18 @@ class PredictRouteTests(unittest.TestCase):
             0, app_module.LEAF_GATE_CLASS_COUNT, confidence=app_module.LEAF_GATE_THRESHOLD
         )
         jasmine = FixedModel(3, len(app_module.CLASSES))
+        model_events: list[str] = []
+
+        def get_jasmine():
+            model_events.append("jasmine_loaded")
+            return jasmine
 
         with patch.object(app_module, "get_leaf_detector", return_value=detector), patch.object(
-            app_module, "get_model", return_value=jasmine
+            app_module, "_release_leaf_detector", side_effect=lambda: model_events.append("leaf_released")
+        ), patch.object(
+            app_module, "get_model", side_effect=get_jasmine
+        ), patch.object(
+            app_module, "_release_model", side_effect=lambda: model_events.append("jasmine_released")
         ):
             response = self.client.post(
                 "/predict",
@@ -127,6 +146,10 @@ class PredictRouteTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(detector.calls, 1)
         self.assertEqual(jasmine.calls, 1)
+        self.assertEqual(
+            model_events,
+            ["leaf_released", "jasmine_loaded", "jasmine_released"],
+        )
         self.assertEqual(self.db.execute("SELECT COUNT(*) FROM detections").fetchone()[0], 1)
 
 
