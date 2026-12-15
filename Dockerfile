@@ -17,6 +17,7 @@ COPY app.py manifest.webmanifest service-worker.js ./
 COPY templates ./templates
 COPY static ./static
 COPY models/arabian_jasmine_model.keras ./models/arabian_jasmine_model.keras
+COPY models/leaf_detector.keras ./models/leaf_detector.keras
 
 EXPOSE 10000
 

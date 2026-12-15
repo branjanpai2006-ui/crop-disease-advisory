@@ -15,7 +15,12 @@ from PIL import Image, UnidentifiedImageError
 ROOT = Path(__file__).resolve().parent
 DB_PATH = ROOT / "history.sqlite3"
 MODEL_PATH = Path(os.environ.get("ARABIAN_JASMINE_MODEL_PATH", ROOT / "models" / "arabian_jasmine_model.keras"))
+LEAF_DETECTOR_PATH = Path(os.environ.get("LEAF_DETECTOR_MODEL_PATH", ROOT / "models" / "leaf_detector.keras"))
 MAX_UPLOAD_BYTES = 8 * 1024 * 1024
+IMAGE_SIZE = (160, 160)
+LEAF_CLASS_INDEX = 0
+LEAF_GATE_CLASS_COUNT = 2
+LEAF_GATE_THRESHOLD = 0.8
 CLASSES = [
     "Anthracnose", "Chlorosis", "Dried Leaf", "Healthy",
     "Initial Stage", "Leaf Blight", "Leaf Spot", "Pest Damage",
@@ -47,6 +52,8 @@ app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "local-demo-change-me")
 app.config["MAX_CONTENT_LENGTH"] = MAX_UPLOAD_BYTES
 _model = None
 _model_lock = Lock()
+_leaf_detector = None
+_leaf_detector_lock = Lock()
 _model_warmup_lock = Lock()
 _model_warmup_started = False
 
@@ -81,13 +88,35 @@ def get_model():
                 model = tf.keras.models.load_model(MODEL_PATH, compile=False)
                 if int(model.output_shape[-1]) != len(CLASSES):
                     raise ValueError(f"Model output count does not match the {len(CLASSES)} Arabian Jasmine classes.")
-                model.predict_on_batch(np.zeros((1, 160, 160, 3), dtype=np.float32))
+                model.predict_on_batch(np.zeros((1, *IMAGE_SIZE, 3), dtype=np.float32))
                 _model = model
     return _model
 
 
+def get_leaf_detector():
+    global _leaf_detector
+    if _leaf_detector is None:
+        with _leaf_detector_lock:
+            if _leaf_detector is None:
+                if not LEAF_DETECTOR_PATH.exists():
+                    raise FileNotFoundError(
+                        f"Leaf gate not found: {LEAF_DETECTOR_PATH}. "
+                        "Train it with train_leaf_detector.py and labelled leaf/not_leaf folders."
+                    )
+                import tensorflow as tf
+                detector = tf.keras.models.load_model(LEAF_DETECTOR_PATH, compile=False)
+                if tuple(detector.input_shape[1:]) != (*IMAGE_SIZE, 3):
+                    raise ValueError(f"Leaf gate input shape must be {(*IMAGE_SIZE, 3)}.")
+                if int(detector.output_shape[-1]) != LEAF_GATE_CLASS_COUNT:
+                    raise ValueError("Leaf gate must have exactly two outputs: leaf, not_leaf.")
+                detector.predict_on_batch(np.zeros((1, *IMAGE_SIZE, 3), dtype=np.float32))
+                _leaf_detector = detector
+    return _leaf_detector
+
+
 def _warm_model() -> None:
     try:
+        get_leaf_detector()
         get_model()
     except Exception:
         app.logger.exception("Model warmup failed")
@@ -177,12 +206,52 @@ def predict():
         flash("ದಯವಿಟ್ಟು ಎಲೆಯ ಚಿತ್ರವನ್ನು ಆಯ್ಕೆಮಾಡಿ." if lang == "kn" else "Choose a leaf image to continue.", "error")
         return redirect(url_for("index", lang=lang))
     try:
-        image = Image.open(upload.stream).convert("RGB").resize((160, 160), Image.Resampling.BILINEAR)
+        image = Image.open(upload.stream).convert("RGB").resize(IMAGE_SIZE, Image.Resampling.BILINEAR)
     except (UnidentifiedImageError, OSError):
         flash("ಮಾನ್ಯವಾದ JPG ಅಥವಾ PNG ಚಿತ್ರವನ್ನು ಆಯ್ಕೆಮಾಡಿ." if lang == "kn" else "Choose a valid JPG or PNG image.", "error")
         return redirect(url_for("index", lang=lang))
+
+    batch = np.expand_dims(np.asarray(image, dtype=np.float32), 0)
     try:
-        batch = np.expand_dims(np.asarray(image, dtype=np.float32), 0)
+        gate_batch = np.asarray(get_leaf_detector().predict_on_batch(batch))
+        if (
+            gate_batch.shape != (1, LEAF_GATE_CLASS_COUNT)
+            or not np.isfinite(gate_batch).all()
+            or np.any(gate_batch < 0)
+            or np.any(gate_batch > 1)
+            or not np.allclose(gate_batch.sum(axis=1), 1.0, atol=1e-3)
+        ):
+            raise ValueError("Leaf gate returned invalid scores.")
+        gate_scores = gate_batch[0]
+        if (
+            int(np.argmax(gate_scores)) != LEAF_CLASS_INDEX
+            or gate_scores[LEAF_CLASS_INDEX] < LEAF_GATE_THRESHOLD
+        ):
+            flash(
+                "ಚಿತ್ರದಲ್ಲಿ ಸ್ಪಷ್ಟ ಎಲೆ ಕಾಣುತ್ತಿಲ್ಲ. ಒಂದು ಎಲೆಯನ್ನು ಹತ್ತಿರದಿಂದ, ಸರಳ ಹಿನ್ನೆಲೆಯ ಮೇಲೆ ಮತ್ತೆ ಚಿತ್ರಿಸಿ."
+                if lang == "kn"
+                else "We could not confirm a clear leaf in this photo. Retake it with one leaf in focus against a plain background.",
+                "error",
+            )
+            return redirect(url_for("index", lang=lang))
+    except FileNotFoundError as exc:
+        app.logger.warning("Leaf gate is not configured: %s", exc)
+        flash(
+            "ಎಲೆ ಪರಿಶೀಲನಾ ಮಾದರಿ ಇನ್ನೂ ತರಬೇತಿಯಾಗಿಲ್ಲ. ಮೊದಲು ಎಲೆ/ಎಲೆಯಲ್ಲದ ಚಿತ್ರಗಳಿಂದ ತರಬೇತಿ ನೀಡಿ."
+            if lang == "kn"
+            else "The leaf-check model is not trained yet. Train it first using labelled leaf and not_leaf images.",
+            "error",
+        )
+        return redirect(url_for("index", lang=lang))
+    except Exception as exc:
+        app.logger.exception("Leaf gate failed")
+        flash(
+            ("ಎಲೆ ಪರಿಶೀಲನೆ ನಡೆಸಲಾಗಲಿಲ್ಲ: " if lang == "kn" else "Could not verify the leaf image: ") + str(exc),
+            "error",
+        )
+        return redirect(url_for("index", lang=lang))
+
+    try:
         scores = np.asarray(get_model().predict_on_batch(batch))[0]
     except Exception as exc:
         app.logger.exception("Model prediction failed")
